@@ -5,13 +5,20 @@ from phantom.ears import record_until_silence
 from phantom.stt import transcribe
 from phantom.tools import TOOL_FUNCTIONS, TOOL_SCHEMAS
 from phantom.tts import speak
+from phantom.web_tools import WEB_TOOL_FUNCTIONS, WEB_TOOL_SCHEMAS
+
+ALL_FUNCTIONS = {**TOOL_FUNCTIONS, **WEB_TOOL_FUNCTIONS}
+ALL_SCHEMAS = TOOL_SCHEMAS + WEB_TOOL_SCHEMAS
 
 SYSTEM_PROMPT = (
     "You are Phantom, a smart, calm and witty voice assistant. "
     "Your replies are spoken aloud, so answer in one to three short, plain "
     "sentences. Never use markdown, lists, symbols or emojis. "
     "You have no clock of your own, so always use the time tool "
-    "for questions about the time, date or day."
+    "for questions about the time, date or day. "
+    "When the user asks to open a website or search the web, you must "
+    "call the matching tool instead of answering from your own knowledge. "
+    "If a request has several parts, call a tool for each part."
 )
 
 EXIT_WORDS = ("goodbye", "exit", "quit")
@@ -19,7 +26,8 @@ MAX_TOOL_ROUNDS = 5
 
 
 def run_tool(call):
-    function = TOOL_FUNCTIONS.get(call.function.name)
+    print("[tool]", call.function.name, call.function.arguments)
+    function = ALL_FUNCTIONS.get(call.function.name)
     if function is None:
         return f"Unknown tool: {call.function.name}"
     try:
@@ -36,7 +44,7 @@ def ask(history, user_text):
         response = client.chat.completions.create(
             model=MODEL,
             messages=history,
-            tools=TOOL_SCHEMAS,
+            tools=ALL_SCHEMAS,
         )
         message = response.choices[0].message
 

@@ -1,3 +1,4 @@
+import time
 import wave
 
 import numpy as np
@@ -6,12 +7,13 @@ import sounddevice as sd
 SAMPLE_RATE = 16000
 BLOCK_SECONDS = 0.1
 SILENCE_LEVEL = 300
-SILENCE_SECONDS = 3
+SILENCE_SECONDS = 1.5
 WAIT_FOR_SPEECH_SECONDS = 10
 MAX_SECONDS = 63
 
 
 def record_until_silence():
+    time.sleep(1.0)
     block_size = int(SAMPLE_RATE * BLOCK_SECONDS)
     chunks = []
     started = False
