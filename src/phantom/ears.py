@@ -1,44 +1,70 @@
+import collections
 import time
 import wave
 
 import numpy as np
 import sounddevice as sd
+import webrtcvad
 
 SAMPLE_RATE = 16000
-BLOCK_SECONDS = 0.1
-SILENCE_LEVEL = 300
-SILENCE_SECONDS = 1.5
+FRAME_MS = 30
+FRAME_SIZE = int(SAMPLE_RATE * FRAME_MS / 1000)
+VAD_MODE = 3
+START_WINDOW = 10
+START_RATIO = 0.7
+MIN_ENERGY = 200
+SILENCE_SECONDS = 1.0
 WAIT_FOR_SPEECH_SECONDS = 10
-MAX_SECONDS = 63
+MAX_SECONDS = 30
 
 
 def record_until_silence():
     time.sleep(1.0)
-    block_size = int(SAMPLE_RATE * BLOCK_SECONDS)
+    print("Speak now...")
+    vad = webrtcvad.Vad(VAD_MODE)
+    recent = collections.deque(maxlen=START_WINDOW)
+    pre_roll = collections.deque(maxlen=20)
     chunks = []
     started = False
-    quiet_time = 0.0
+    silent_frames = 0
+    silence_limit = int(SILENCE_SECONDS * 1000 / FRAME_MS)
     total_time = 0.0
 
-    with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16") as stream:
+    with sd.InputStream(
+        samplerate=SAMPLE_RATE,
+        channels=1,
+        dtype="int16",
+        blocksize=FRAME_SIZE,
+    ) as stream:
         while total_time < MAX_SECONDS:
-            block, _ = stream.read(block_size)
-            total_time += BLOCK_SECONDS
-            loudness = np.abs(block).mean()
+            block, _ = stream.read(FRAME_SIZE)
+            total_time += FRAME_MS / 1000
+            energy = float(np.abs(block).mean())
+            is_speech = energy > MIN_ENERGY and vad.is_speech(
+                block.tobytes(), SAMPLE_RATE
+            )
 
-            if loudness > SILENCE_LEVEL:
-                started = True
-                quiet_time = 0.0
-            elif started:
-                quiet_time += BLOCK_SECONDS
+            if not started:
+                pre_roll.append(block)
+                recent.append((block, is_speech))
+                speech_count = sum(1 for _, speech in recent if speech)
+                if len(recent) == START_WINDOW and speech_count >= START_RATIO * START_WINDOW:
+                    started = True
+                    chunks.extend(pre_roll)
+                elif total_time >= WAIT_FOR_SPEECH_SECONDS:
+                    return None
+                continue
 
-            if started:
-                chunks.append(block)
-                if quiet_time >= SILENCE_SECONDS:
+            chunks.append(block)
+            if is_speech:
+                silent_frames = 0
+            else:
+                silent_frames += 1
+                if silent_frames >= silence_limit:
                     break
-            elif total_time >= WAIT_FOR_SPEECH_SECONDS:
-                return None
 
+    if not chunks:
+        return None
     return np.concatenate(chunks)
 
 
