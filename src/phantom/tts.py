@@ -46,6 +46,8 @@ def split_text(text):
 
 
 def speak_windows(text):
+    for quote in ("\u2018", "\u2019", "\u201a", "\u201b"):
+        text = text.replace(quote, "'")
     safe = text.replace("'", "''").replace("\n", " ")
     script = (
         "Add-Type -AssemblyName System.Speech; "

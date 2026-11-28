@@ -24,7 +24,12 @@ def transcribe(audio):
             file=f,
             language="en",
         )
-    return result.text.strip()
+    text = result.text.strip()
+    letters = [c for c in text if c.isalpha()]
+    junk = ("thanks for watching", "thank you for watching", "subtitles by")
+    if len(letters) < 3 or any(j in text.lower() for j in junk):
+        return ""
+    return text
 
 
 if __name__ == "__main__":
