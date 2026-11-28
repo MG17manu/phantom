@@ -1,8 +1,12 @@
 import json
+import random
 import time
 
 from phantom.brain import client, MODEL
 from phantom.memory import load_history, save_history
+from phantom.echo import is_echo
+from phantom.commands import parse_command
+from phantom.wakeword import check_wake, go_to_sleep, is_awake
 from phantom.ears import record_until_silence
 from phantom.stt import transcribe
 from phantom.tools import TOOL_FUNCTIONS, TOOL_SCHEMAS
@@ -23,8 +27,9 @@ SYSTEM_PROMPT = (
     "If a request has several parts, call a tool for each part."
 )
 
-EXIT_WORDS = ("goodbye", "exit", "quit")
+EXIT_WORDS = ("goodbye", "good bye", "exit", "quit")
 MAX_TOOL_ROUNDS = 5
+GREETINGS = ("Yes, boss.", "Hey boss.", "At your service, boss.")
 
 
 def run_tool(call):
@@ -100,11 +105,31 @@ def main():
         print(f"[time] speech-to-text {time.time() - t0:.1f}s")
         if not user_text:
             continue
+        if is_echo(user_text):
+            print("(ignored, own voice):", user_text)
+            continue
+        command = parse_command(user_text)
+        if command == "exit":
+            print("You:", user_text)
+            speak("Goodbye, boss.")
+            break
+        if command == "sleep":
+            print("You:", user_text)
+            go_to_sleep()
+            speak("Going to sleep, boss. Say Phantom to wake me.")
+            continue
+        was_awake = is_awake()
+        heard = check_wake(user_text)
+        if heard is None:
+            print("(ignored, no wake word):", user_text)
+            continue
+        greeting = None if was_awake else random.choice(GREETINGS)
+        if heard == "":
+            speak(greeting or "Yes, boss?")
+            continue
+        user_text = heard
         print("You:", user_text)
 
-        if any(word in user_text.lower() for word in EXIT_WORDS):
-            speak("Goodbye.")
-            break
 
         try:
             t1 = time.time()
@@ -117,7 +142,7 @@ def main():
 
         print("Phantom:", reply)
         t2 = time.time()
-        speak(reply)
+        speak(f"{greeting} {reply}" if greeting else reply)
         print(f"[time] speaking {time.time() - t2:.1f}s")
 
 

@@ -5,6 +5,8 @@ import subprocess
 from dotenv import load_dotenv
 from openai import OpenAI
 
+from phantom.echo import remember
+
 load_dotenv()
 
 client = OpenAI(
@@ -71,6 +73,7 @@ def speak_groq(chunk):
 
 def speak(text):
     global groq_voice_available
+    remember(text)
     for chunk in split_text(text):
         if groq_voice_available:
             try:

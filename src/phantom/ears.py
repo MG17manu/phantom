@@ -20,7 +20,7 @@ MAX_SECONDS = 20
 
 
 def record_until_silence():
-    time.sleep(1.0)
+    time.sleep(2.0)
     print("Speak now...")
     vad = webrtcvad.Vad(VAD_MODE)
     recent = collections.deque(maxlen=START_WINDOW)

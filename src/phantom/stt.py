@@ -23,10 +23,20 @@ def transcribe(audio):
             model=STT_MODEL,
             file=f,
             language="en",
-            prompt="Phantom. Manohara Gowda H N from Mysuru, Karnataka.",
+            prompt="Phantom. Hey Phantom, what is the time? Phantom, goodbye. Manohara Gowda H N from Mysuru, Karnataka.",
             temperature=0,
+            response_format="verbose_json",
         )
-    text = result.text.strip()
+    segments = getattr(result, "segments", None) or []
+    kept = []
+    for seg in segments:
+        get = seg.get if isinstance(seg, dict) else (lambda k, d=None, s=seg: getattr(s, k, d))
+        print(f"[stt] no_speech={get('no_speech_prob', 0):.2f} logprob={get('avg_logprob', 0):.2f}")
+        if get("no_speech_prob", 0) > 0.5 or get("avg_logprob", 0) < -1.0:
+            print("[stt] dropped:", get("text", ""))
+            continue
+        kept.append(get("text", ""))
+    text = (" ".join(kept) if segments else result.text).strip()
     letters = [c for c in text if c.isalpha()]
     junk = ("thanks for watching", "thank you for watching", "subtitles by")
     if len(letters) < 3 or any(j in text.lower() for j in junk):
