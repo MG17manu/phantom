@@ -13,9 +13,10 @@ VAD_MODE = 3
 START_WINDOW = 10
 START_RATIO = 0.7
 MIN_ENERGY = 200
-SILENCE_SECONDS = 1.0
+RELATIVE_FRACTION = 0.5
+SILENCE_SECONDS = 0.7
 WAIT_FOR_SPEECH_SECONDS = 10
-MAX_SECONDS = 30
+MAX_SECONDS = 20
 
 
 def record_until_silence():
@@ -28,6 +29,7 @@ def record_until_silence():
     started = False
     silent_frames = 0
     silence_limit = int(SILENCE_SECONDS * 1000 / FRAME_MS)
+    speech_level = 0.0
     total_time = 0.0
 
     with sd.InputStream(
@@ -46,18 +48,23 @@ def record_until_silence():
 
             if not started:
                 pre_roll.append(block)
-                recent.append((block, is_speech))
-                speech_count = sum(1 for _, speech in recent if speech)
+                recent.append((is_speech, energy))
+                speech_count = sum(1 for speech, _ in recent if speech)
                 if len(recent) == START_WINDOW and speech_count >= START_RATIO * START_WINDOW:
                     started = True
                     chunks.extend(pre_roll)
+                    levels = [e for speech, e in recent if speech]
+                    speech_level = float(np.mean(levels))
+                    print(f"[mic] your level={speech_level:.0f}")
                 elif total_time >= WAIT_FOR_SPEECH_SECONDS:
                     return None
                 continue
 
             chunks.append(block)
-            if is_speech:
+            loud_enough = energy >= RELATIVE_FRACTION * speech_level
+            if is_speech and loud_enough:
                 silent_frames = 0
+                speech_level = 0.95 * speech_level + 0.05 * energy
             else:
                 silent_frames += 1
                 if silent_frames >= silence_limit:
@@ -77,7 +84,7 @@ def save_wav(audio, path):
 
 
 if __name__ == "__main__":
-    print("Listening... speak now.")
+    print("Listening...")
     audio = record_until_silence()
     if audio is None:
         print("I heard nothing.")

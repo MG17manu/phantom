@@ -12,7 +12,7 @@ client = OpenAI(
     base_url="https://api.groq.com/openai/v1",
 )
 
-STT_MODEL = "whisper-large-v3-turbo"
+STT_MODEL = "whisper-large-v3"
 AUDIO_PATH = "/tmp/phantom_input.wav"
 
 
@@ -23,6 +23,8 @@ def transcribe(audio):
             model=STT_MODEL,
             file=f,
             language="en",
+            prompt="Phantom. Manohara Gowda H N from Mysuru, Karnataka.",
+            temperature=0,
         )
     text = result.text.strip()
     letters = [c for c in text if c.isalpha()]

@@ -1,4 +1,5 @@
 import json
+import time
 
 from phantom.brain import client, MODEL
 from phantom.memory import load_history, save_history
@@ -94,7 +95,9 @@ def main():
         if audio is None:
             continue
 
+        t0 = time.time()
         user_text = transcribe(audio)
+        print(f"[time] speech-to-text {time.time() - t0:.1f}s")
         if not user_text:
             continue
         print("You:", user_text)
@@ -104,14 +107,18 @@ def main():
             break
 
         try:
+            t1 = time.time()
             reply = ask(history, user_text)
+            print(f"[time] thinking {time.time() - t1:.1f}s")
         except Exception as error:
             print("Error:", error)
             speak("Sorry, I had a problem. Please try again.")
             continue
 
         print("Phantom:", reply)
+        t2 = time.time()
         speak(reply)
+        print(f"[time] speaking {time.time() - t2:.1f}s")
 
 
 if __name__ == "__main__":
