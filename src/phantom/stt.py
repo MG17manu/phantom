@@ -1,0 +1,36 @@
+import os
+
+from dotenv import load_dotenv
+from openai import OpenAI
+
+from phantom.ears import record_until_silence, save_wav
+
+load_dotenv()
+
+client = OpenAI(
+    api_key=os.getenv("GROQ_API_KEY"),
+    base_url="https://api.groq.com/openai/v1",
+)
+
+STT_MODEL = "whisper-large-v3-turbo"
+AUDIO_PATH = "/tmp/phantom_input.wav"
+
+
+def transcribe(audio):
+    save_wav(audio, AUDIO_PATH)
+    with open(AUDIO_PATH, "rb") as f:
+        result = client.audio.transcriptions.create(
+            model=STT_MODEL,
+            file=f,
+            language="en",
+        )
+    return result.text.strip()
+
+
+if __name__ == "__main__":
+    print("Listening... speak now.")
+    audio = record_until_silence()
+    if audio is None:
+        print("I heard nothing.")
+    else:
+        print("You said:", transcribe(audio))
