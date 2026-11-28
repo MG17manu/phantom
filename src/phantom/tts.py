@@ -17,6 +17,8 @@ VOICE = "troy"
 MAX_CHARS = 190
 AUDIO_PATH = "/tmp/phantom_output.wav"
 
+groq_voice_available = True
+
 
 def split_text(text):
     sentences = re.split(r"(?<=[.!?])\s+", text.strip())
@@ -43,17 +45,39 @@ def split_text(text):
     return chunks
 
 
+def speak_windows(text):
+    safe = text.replace("'", "''").replace("\n", " ")
+    script = (
+        "Add-Type -AssemblyName System.Speech; "
+        "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+        f"$s.Speak('{safe}')"
+    )
+    subprocess.run(["powershell.exe", "-NoProfile", "-Command", script])
+
+
+def speak_groq(chunk):
+    response = client.audio.speech.create(
+        model=TTS_MODEL,
+        voice=VOICE,
+        input=chunk,
+        response_format="wav",
+    )
+    with open(AUDIO_PATH, "wb") as f:
+        f.write(response.content)
+    subprocess.run(["paplay", AUDIO_PATH], check=True)
+
+
 def speak(text):
+    global groq_voice_available
     for chunk in split_text(text):
-        response = client.audio.speech.create(
-            model=TTS_MODEL,
-            voice=VOICE,
-            input=chunk,
-            response_format="wav",
-        )
-        with open(AUDIO_PATH, "wb") as f:
-            f.write(response.content)
-        subprocess.run(["paplay", AUDIO_PATH], check=True)
+        if groq_voice_available:
+            try:
+                speak_groq(chunk)
+                continue
+            except Exception as error:
+                print("Groq voice unavailable, using Windows voice:", error)
+                groq_voice_available = False
+        speak_windows(chunk)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 import json
 
 from phantom.brain import client, MODEL
+from phantom.memory import load_history, save_history
 from phantom.ears import record_until_silence
 from phantom.stt import transcribe
 from phantom.tools import TOOL_FUNCTIONS, TOOL_SCHEMAS
@@ -51,6 +52,7 @@ def ask(history, user_text):
         if not message.tool_calls:
             reply = (message.content or "").strip()
             history.append({"role": "assistant", "content": reply})
+            save_history(history)
             return reply
 
         history.append(
@@ -83,7 +85,7 @@ def ask(history, user_text):
 
 
 def main():
-    history = [{"role": "system", "content": SYSTEM_PROMPT}]
+    history = [{"role": "system", "content": SYSTEM_PROMPT}] + load_history()
     speak("Phantom online.")
 
     while True:
