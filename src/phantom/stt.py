@@ -13,6 +13,7 @@ client = OpenAI(
 )
 
 STT_MODEL = "whisper-large-v3"
+quality = {"logprob": 0.0, "no_speech": 0.0}
 AUDIO_PATH = "/tmp/phantom_input.wav"
 
 
@@ -29,9 +30,13 @@ def transcribe(audio):
         )
     segments = getattr(result, "segments", None) or []
     kept = []
+    quality["logprob"] = 0.0
+    quality["no_speech"] = 0.0
     for seg in segments:
         get = seg.get if isinstance(seg, dict) else (lambda k, d=None, s=seg: getattr(s, k, d))
         print(f"[stt] no_speech={get('no_speech_prob', 0):.2f} logprob={get('avg_logprob', 0):.2f}")
+        quality["logprob"] = min(quality["logprob"], get("avg_logprob", 0))
+        quality["no_speech"] = max(quality["no_speech"], get("no_speech_prob", 0))
         if get("no_speech_prob", 0) > 0.5 or get("avg_logprob", 0) < -1.0:
             print("[stt] dropped:", get("text", ""))
             continue

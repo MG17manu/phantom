@@ -6,6 +6,9 @@ import numpy as np
 import sounddevice as sd
 import webrtcvad
 
+from phantom import bus
+from phantom.wakeword import is_awake
+
 SAMPLE_RATE = 16000
 FRAME_MS = 30
 FRAME_SIZE = int(SAMPLE_RATE * FRAME_MS / 1000)
@@ -19,6 +22,10 @@ WAIT_FOR_SPEECH_SECONDS = 10
 MAX_SECONDS = 20
 
 
+def _live():
+    return bus.presence == "up" and is_awake()
+
+
 def record_until_silence():
     time.sleep(2.0)
     print("Speak now...")
@@ -28,6 +35,7 @@ def record_until_silence():
     chunks = []
     started = False
     silent_frames = 0
+    frames = 0
     silence_limit = int(SILENCE_SECONDS * 1000 / FRAME_MS)
     speech_level = 0.0
     total_time = 0.0
@@ -56,11 +64,16 @@ def record_until_silence():
                     levels = [e for speech, e in recent if speech]
                     speech_level = float(np.mean(levels))
                     print(f"[mic] your level={speech_level:.0f}")
+                    if _live():
+                        bus.state("hearing")
                 elif total_time >= WAIT_FOR_SPEECH_SECONDS:
                     return None
                 continue
 
             chunks.append(block)
+            frames += 1
+            if frames % 4 == 0 and _live():
+                bus.level(min(1.0, energy / 4000))
             loud_enough = energy >= RELATIVE_FRACTION * speech_level
             if is_speech and loud_enough:
                 silent_frames = 0
@@ -70,6 +83,8 @@ def record_until_silence():
                 if silent_frames >= silence_limit:
                     break
 
+    if _live():
+        bus.level(0)
     if not chunks:
         return None
     return np.concatenate(chunks)

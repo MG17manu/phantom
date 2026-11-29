@@ -1,7 +1,8 @@
 import re
 import time
 
-WAKE_WORDS = ("phantom", "fantom", "phantum", "fantum", "phantam")
+WAKE_WORDS = ("phantom", "fantom", "phantum", "fantum", "phantam", "hantom",
+              "antom", "phanton", "fanton", "phantem", "pantom", "phantoms")
 AWAKE_SECONDS = 30
 
 PATTERN = re.compile(r"\b(" + "|".join(WAKE_WORDS) + r")\b[,.!?:;\s]*")
@@ -28,3 +29,7 @@ def is_awake():
 def go_to_sleep():
     global _awake_until
     _awake_until = 0.0
+
+
+def has_wake_word(text):
+    return bool(PATTERN.search(text.lower()))
